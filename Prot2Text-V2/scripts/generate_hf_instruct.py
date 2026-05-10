@@ -49,6 +49,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--top_p", type=float, default=1.0)
     parser.add_argument("--top_k", type=int, default=50)
     parser.add_argument("--include_text_fields", type=utils_argparse.str2bool, default=False)
+    parser.add_argument("--device", default="cuda")
     return parser.parse_args()
 
 
@@ -83,8 +84,9 @@ def main() -> None:
         args.model_path,
         trust_remote_code=True,
         torch_dtype=args.torch_dtype,
-        device_map="auto",
     )
+    device = torch.device(args.device if torch.cuda.is_available() else "cpu")
+    model = model.to(device)
     model.eval()
 
     esm_tokenizer = AutoTokenizer.from_pretrained(args.esm_path)
