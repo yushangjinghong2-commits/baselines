@@ -1,0 +1,7 @@
+torch
+transformers
+sentencepiece
+peft
+deepspeed
+accelerate
+datasets

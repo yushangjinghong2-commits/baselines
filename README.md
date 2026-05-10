@@ -69,3 +69,30 @@ python -m scripts.benchmark \
   --evaluate_bert_score false \
   --verbose true
 ```
+
+## ProLLaMA PFUD LoRA Training
+
+Path: `ProLLaMA/`
+
+The added scripts support downstream LoRA instruction tuning on
+`PFUD_no_structure.json` using `GreatCaptainNemo/ProLLaMA_Stage_1` as the base
+model.
+
+Prepare the dataset:
+
+```bash
+cd ProLLaMA/scripts
+python prepare_pfud_no_structure.py \
+  --input /path/to/PFUD_no_structure.json \
+  --output-dir ./instruction_tuning_dataset_pfud \
+  --eval-size 5000
+```
+
+Run a two-GPU LoRA training job:
+
+```bash
+PRETRAINED_MODEL=/path/to/ProLLaMA_Stage_1 \
+DATASET_DIR=./instruction_tuning_dataset_pfud/train \
+OUTPUT_DIR=./outputs/pfud_lora \
+bash run_it_pfud.sh
+```
