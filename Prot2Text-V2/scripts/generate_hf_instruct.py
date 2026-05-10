@@ -50,6 +50,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--top_k", type=int, default=50)
     parser.add_argument("--include_text_fields", type=utils_argparse.str2bool, default=False)
     parser.add_argument("--device", default="cuda")
+    parser.add_argument("--limit", type=int, default=None)
     return parser.parse_args()
 
 
@@ -79,13 +80,25 @@ def main() -> None:
 
     csv_path = os.path.join(args.root_csv_dir, f"{args.generate_split}.csv")
     data = pd.read_csv(csv_path).to_dict(orient="records")
+    if args.limit is not None:
+        data = data[:args.limit]
+
+    rank = int(os.environ.get("RANK", "0"))
+    local_rank = int(os.environ.get("LOCAL_RANK", str(rank)))
+    world_size = int(os.environ.get("WORLD_SIZE", "1"))
+    data = data[rank::world_size]
+    print(f"rank={rank} local_rank={local_rank} world_size={world_size} rows={len(data)}")
 
     model = AutoModelForCausalLM.from_pretrained(
         args.model_path,
         trust_remote_code=True,
         torch_dtype=args.torch_dtype,
     )
-    device = torch.device(args.device if torch.cuda.is_available() else "cpu")
+    if args.device == "cuda" and torch.cuda.is_available():
+        torch.cuda.set_device(local_rank)
+        device = torch.device(f"cuda:{local_rank}")
+    else:
+        device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     model = model.to(device)
     model.eval()
 
@@ -154,7 +167,11 @@ def main() -> None:
     identifier = args.save_generation_postfix_identifier or args.generate_split
     output_path = os.path.join(
         args.save_generation_dir,
-        f"generation_{timestamp}_[{identifier}].json",
+        (
+            f"generation_{timestamp}_[{identifier}]_rank{rank}.json"
+            if world_size > 1
+            else f"generation_{timestamp}_[{identifier}].json"
+        ),
     )
     with open(output_path, "w", encoding="utf-8") as handle:
         json.dump(predictions, handle, indent=4)
