@@ -12,6 +12,13 @@ dataset_dir="${DATASET_DIR:-./instruction_tuning_dataset_pfud/train}"
 output_dir="${OUTPUT_DIR:-./outputs/pfud_lora}"
 deepspeed_config_file="${DEEPSPEED_CONFIG:-ds_zero2_no_offload.json}"
 
+extra_args=()
+if [[ -n "${RESUME_FROM_CHECKPOINT:-}" ]]; then
+    extra_args+=(--resume_from_checkpoint "${RESUME_FROM_CHECKPOINT}")
+else
+    extra_args+=(--overwrite_output_dir)
+fi
+
 torchrun --nproc_per_node "${NPROC_PER_NODE:-2}" instruction_tune.py \
     --deepspeed "${deepspeed_config_file}" \
     --model_name_or_path "${pretrained_model}" \
@@ -30,12 +37,11 @@ torchrun --nproc_per_node "${NPROC_PER_NODE:-2}" instruction_tune.py \
     --logging_strategy steps \
     --logging_steps 5 \
     --save_strategy steps \
-    --save_total_limit 3 \
-    --save_steps "${SAVE_STEPS:-500}" \
+    --save_total_limit "${SAVE_TOTAL_LIMIT:-2}" \
+    --save_steps "${SAVE_STEPS:-4000}" \
     --preprocessing_num_workers "${PREPROCESSING_NUM_WORKERS:-16}" \
     --max_seq_length "${MAX_SEQ_LENGTH:-1024}" \
     --output_dir "${output_dir}" \
-    --overwrite_output_dir \
     --ddp_timeout 30000 \
     --logging_first_step True \
     --lora_rank "${LORA_RANK:-64}" \
@@ -47,4 +53,5 @@ torchrun --nproc_per_node "${NPROC_PER_NODE:-2}" instruction_tune.py \
     --save_safetensors False \
     --ddp_find_unused_parameters False \
     --gradient_checkpointing \
-    --merge_when_finished True
+    --merge_when_finished True \
+    "${extra_args[@]}"
